@@ -1,0 +1,64 @@
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+def generate_launch_description():
+    return LaunchDescription([
+        DeclareLaunchArgument(
+            'img_topic',
+            default_value='/zed/zed_node/rgb/image_rect_color', 
+            # default_value='/camera/color/image_raw',
+            description='image topic name'
+        ),
+        DeclareLaunchArgument(
+            'depth_img_topic',
+            default_value='/zed/zed_node/depth/depth_registered',
+            # default_value='/camera/depth/image_raw',
+            description='depth image topic name'
+        ),
+        DeclareLaunchArgument(
+            'camera_info_topic',
+            default_value='/zed/zed_node/rgb/camera_info', 
+            # default_value='/camera/depth/camera_info',
+            description='camera info topic name'
+        ),
+        Node(
+            package='worker_following',
+            executable='tracking_node',
+            name='tracking_node',
+            output='screen',
+            parameters=[
+                {'detect_model': 'yolov8m.pt'},
+                {'reid_model': 'osnet_x1_0'},
+                {'device': 'cuda:0'},
+                {'conf_threshold': 0.5},
+                {'iou_threshold': 0.7},
+                {'similarity_threshold': 0.8},
+            ],
+            remappings=[
+                ('/image_raw', LaunchConfiguration('img_topic')),
+                ('/depth/image_raw', LaunchConfiguration('depth_img_topic')),
+                ('/depth/camera_info', LaunchConfiguration('camera_info_topic'))
+            ]
+        ), 
+        
+        Node(
+            package='worker_following',
+            executable='person_follower_node',
+            name='person_follower_node',
+            output='screen',
+            parameters=[
+                {'linear_speed_max': 0.5},
+                {'kp_linear': 0.1},
+                {'angular_speed_max': 1.0},
+                {'safety_dist': 1},
+                {'max_lost_counter': 30}
+            ],
+            remappings=[
+                ('/tracking/result_data', '/tracking/result_data'),
+                ('/cmd_vel', '/cmd_vel'),
+                ('/depth/camera_info', LaunchConfiguration('camera_info_topic'))
+            ]
+        )
+    ])
