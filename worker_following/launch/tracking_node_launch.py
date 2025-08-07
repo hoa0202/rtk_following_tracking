@@ -52,7 +52,8 @@ def generate_launch_description():
                 {'linear_speed_max': 0.5},
                 {'kp_linear': 0.1},
                 {'angular_speed_max': 1.0},
-                {'safety_dist': 1},
+                {'safety_dist': 0.6},
+                {'max_dist' : 2},
                 {'max_lost_counter': 30}
             ],
             remappings=[

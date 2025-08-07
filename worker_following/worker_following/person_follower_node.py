@@ -3,6 +3,8 @@ from rclpy.node import Node
 from geometry_msgs.msg import Twist
 from tracking_msgs.msg import TrackingResult
 from sensor_msgs.msg import CameraInfo
+import time
+import math
 
 class PersonFollowerNode(Node) :
     def __init__(self) :
@@ -19,17 +21,24 @@ class PersonFollowerNode(Node) :
         self.person_visible = False
         self.person_direction = None
         self.lost_counter = 0
-        self.max_lost_counter = 1
+
+        self.declare_parameter('linear_speed_max', 0.2)
+        self.declare_parameter('kp_linear', 0.1)
+        self.declare_parameter('angular_speed_max', 0.2)
+        self.declare_parameter('safety_dist', 0.6)
+        self.declare_parameter('max_dist', 2.0)
+        self.declare_parameter('max_lost_counter', 30)
         
-        self.linear_speed_max = 1.0
-        self.kp_linear = 0.0002
-        self.angular_speed_max = 1.0
-        self.safety_dist = 1.5
+        self.linear_speed_max = self.get_parameter('linear_speed_max').get_parameter_value().double_value
+        self.kp_linear = self.get_parameter('kp_linear').get_parameter_value().double_value
+        self.angular_speed_max = self.get_parameter('angular_speed_max').get_parameter_value().double_value
+        self.safety_dist = self.get_parameter('safety_dist').get_parameter_value().double_value
+        self.max_dist = self.get_parameter('max_dist').get_parameter_value().double_value
+        self.max_lost_counter = self.get_parameter('max_lost_counter').get_parameter_value().integer_value
         
         self.search_timer = None
         self.search_step_count = 0
-        self.max_search_steps = 1000
-        self.last_rotation_direction = 0
+        self.max_search_steps = 100
     
     def camera_info_callback(self, msg) :
         self.frame_height = msg.height  
@@ -58,18 +67,25 @@ class PersonFollowerNode(Node) :
     
     def follow_person(self, distance, center_x) :
         speed = Twist()
-        # print(distance)
-        if distance > self.safety_dist :
-            linear_speed = min(self.kp_linear * distance, self.linear_speed_max) * 100 * 1.8
-            speed.linear.x = linear_speed
-            print("go straight")
-            print(linear_speed)
-        else :
-            speed.linear.x = 0.0
-            print("stop linear")
         
-        frame_center_x = self.frame_width/2
-        speed.angular.z = (-1) * (self.angular_speed_max) * ((center_x - frame_center_x) / frame_center_x) * 0.1 * 1.8
+        if distance > self.max_dist :
+            linear_speed = self.linear_speed_max
+        elif distance > self.safety_dist :
+            linear_speed = self.linear_speed_max * (distance / self.max_dist)         
+        else :
+            linear_speed = 0.0
+        
+        speed.linear.x = linear_speed
+        
+        frame_center_x = self.frame_width / 2
+        x_offset = center_x - frame_center_x
+        
+        angle_to_target = math.atan2(x_offset, distance)
+
+        w = self.k_angular * angle_to_target
+        w = max(-self.angular_speed_max, min(w, self.angular_speed_max))
+
+        speed.angular.z = w
         
         self.cmd_vel_publisher.publish(speed)
     
@@ -98,9 +114,10 @@ class PersonFollowerNode(Node) :
         
         search_speed = Twist()
         search_speed.linear.x = 0.0
-        search_speed.angular.z = self.last_rotation_direction * self.angular_speed_max * 0.5 * 0
+        search_speed.angular.z = self.last_rotation_direction * self.angular_speed_max
         self.cmd_vel_publisher.publish(search_speed)
         self.search_step_count += 1
+        time.sleep(0.1)
     
     def stop_robot(self) :
         stop_speed = Twist()

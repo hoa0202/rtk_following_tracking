@@ -240,25 +240,6 @@ class TrackingNode(Node) :
         with torch.no_grad() :
             return self.reid(obj_img).cpu().numpy()
     
-    def resize_and_pad(self, image, target_height=256, target_width=128):
-        original_height, original_width = image.shape[:2]
-        aspect_ratio = original_width / original_height
-
-        if aspect_ratio > (target_width / target_height): 
-            new_width = target_width
-            new_height = int(new_width / aspect_ratio)
-        else:  
-            new_height = target_height
-            new_width = int(new_height * aspect_ratio)
-
-        resized_img = cv2.resize(image, (new_width, new_height), interpolation=cv2.INTER_LINEAR)
-        padded_img = np.zeros((target_height, target_width, 3), dtype=np.uint8)
-        paste_x = (target_width - new_width) // 2
-        paste_y = (target_height - new_height) // 2
-        padded_img[paste_y:paste_y+new_height, paste_x:paste_x+new_width] = resized_img
-        
-        return padded_img
-    
     def calculate_similarity(self, features1, features2) :
         if features1 is None or features2 is None:
             return 0.0 
@@ -314,7 +295,7 @@ class TrackingNode(Node) :
             cv2.putText(frame, 'Tracking Target', (x1, y1+10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 0, 0), 2)
             
             if min_depth is not None :
-                cv2.putText(frame, f'Distance: {min_depth:.2f} cm', (x1, y1+30), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
+                cv2.putText(frame, f'Distance: {min_depth:.2f} m', (x1, y1+30), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
                 result_msg = TrackingResult()
                 result_msg.bbox = BoundingBox(x_min=float(x1), y_min=float(y1), x_max=float(x2), y_max=float(y2))
                 result_msg.distance = float(min_depth)
