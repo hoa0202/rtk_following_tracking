@@ -28,6 +28,8 @@ class PersonFollowerNode(Node) :
         self.declare_parameter('safety_dist', 0.6)
         self.declare_parameter('max_dist', 2.0)
         self.declare_parameter('max_lost_counter', 30)
+        self.declare_parameter('max_search_steps', 60)
+        self.declare_parameter('lost_angular_speed', 0.1)
         
         self.linear_speed_max = self.get_parameter('linear_speed_max').get_parameter_value().double_value
         self.kp_linear = self.get_parameter('kp_linear').get_parameter_value().double_value
@@ -35,10 +37,11 @@ class PersonFollowerNode(Node) :
         self.safety_dist = self.get_parameter('safety_dist').get_parameter_value().double_value
         self.max_dist = self.get_parameter('max_dist').get_parameter_value().double_value
         self.max_lost_counter = self.get_parameter('max_lost_counter').get_parameter_value().integer_value
-        
+        self.max_search_steps = self.get_parameter('max_search_steps').get_parameter_value().integer_value
+        self.lost_angular_speed = self.get_parameter('lost_angular_speed').get_parameter_value().double_value
+
         self.search_timer = None
         self.search_step_count = 0
-        self.max_search_steps = 100
     
     def camera_info_callback(self, msg) :
         self.frame_height = msg.height  
@@ -114,7 +117,8 @@ class PersonFollowerNode(Node) :
         
         search_speed = Twist()
         search_speed.linear.x = 0.0
-        search_speed.angular.z = self.last_rotation_direction * self.angular_speed_max
+        angular_speed = max(-self.angular_speed_max, min(self.lost_angular_speed, self.angular_speed_max))
+        search_speed.angular.z = self.last_rotation_direction * angular_speed
         self.cmd_vel_publisher.publish(search_speed)
         self.search_step_count += 1
         time.sleep(0.1)

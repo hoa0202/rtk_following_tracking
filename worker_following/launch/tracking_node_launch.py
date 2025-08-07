@@ -54,7 +54,9 @@ def generate_launch_description():
                 {'angular_speed_max': 1.0},
                 {'safety_dist': 0.6},
                 {'max_dist' : 2},
-                {'max_lost_counter': 30}
+                {'max_lost_counter': 30},
+                {'max_search_steps': 60},
+                {'lost_angular_speed': 0.1},
             ],
             remappings=[
                 ('/tracking/result_data', '/tracking/result_data'),
