@@ -37,7 +37,7 @@ class PersonFollowerNode(Node) :
         self.declare_parameter('hfov_deg', 0)
         self.declare_parameter('deadband_deg_far', 0.5)
         self.declare_parameter('deadband_deg_close', 3.0)
-        self.declare_parameter('fullscale_rad', 12)
+        self.declare_parameter('fullscale_deg', 12)
         
         self.linear_speed_max = self.get_parameter('linear_speed_max').get_parameter_value().double_value
         self.kp_linear = self.get_parameter('kp_linear').get_parameter_value().double_value
