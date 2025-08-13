@@ -49,14 +49,15 @@ def generate_launch_description():
             name='person_follower_node',
             output='screen',
             parameters=[
-                {'linear_speed_max': 0.5},
+                {'linear_speed_max': 0.2},
                 {'kp_linear': 0.1},
-                {'angular_speed_max': 1.0},
+                {'angular_speed_max': 0.2},
                 {'safety_dist': 0.6},
-                {'max_dist' : 2},
+                {'max_dist' : 2.0},
                 {'max_lost_counter': 30},
                 {'max_search_steps': 60},
                 {'lost_angular_speed': 0.1},
+                {'hfov_deg': 110},
             ],
             remappings=[
                 ('/tracking/result_data', '/tracking/result_data'),

@@ -16,6 +16,10 @@ class PersonFollowerNode(Node) :
         
         self.frame_width = None
         self.frame_height = None
+        self.fx = None
+        self.fy = None
+        self.cx = None
+        self.cy = None
         self.bbox = None
         
         self.person_visible = False
@@ -30,6 +34,10 @@ class PersonFollowerNode(Node) :
         self.declare_parameter('max_lost_counter', 30)
         self.declare_parameter('max_search_steps', 60)
         self.declare_parameter('lost_angular_speed', 0.1)
+        self.declare_parameter('hfov_deg', 0)
+        self.declare_parameter('deadband_deg_far', 0.5)
+        self.declare_parameter('deadband_deg_close', 3.0)
+        self.declare_parameter('fullscale_rad', 12)
         
         self.linear_speed_max = self.get_parameter('linear_speed_max').get_parameter_value().double_value
         self.kp_linear = self.get_parameter('kp_linear').get_parameter_value().double_value
@@ -39,13 +47,25 @@ class PersonFollowerNode(Node) :
         self.max_lost_counter = self.get_parameter('max_lost_counter').get_parameter_value().integer_value
         self.max_search_steps = self.get_parameter('max_search_steps').get_parameter_value().integer_value
         self.lost_angular_speed = self.get_parameter('lost_angular_speed').get_parameter_value().double_value
+        self.hfov_deg = self.get_parameter('hfov_deg').get_parameter_value().integer_value
+        self.deadband_deg_far = self.get_parameter('deadband_deg_far').get_parameter_value().double_value
+        self.deadband_deg_close = self.get_parameter('deadband_deg_close').get_parameter_value().double_value
+        self.fullscale_deg = self.get_parameter('fullscale_deg').get_parameter_value().integer_value
 
         self.search_timer = None
         self.search_step_count = 0
+
+    def get_camera_intrinsics(self, camera_info_msg) :
+        fx = camera_info_msg.k[0]
+        fy = camera_info_msg.k[4]
+        cx = camera_info_msg.k[2]
+        cy = camera_info_msg.k[5]
+        return fx, fy, cx, cy
     
     def camera_info_callback(self, msg) :
         self.frame_height = msg.height  
         self.frame_width = msg.width
+        self.fx, self.fy, self.cx, self.cy = self.get_camera_intrinsics(msg)
     
     def tracking_callback(self, msg) :
         if self.frame_width is None or self.frame_height is None:
@@ -81,12 +101,29 @@ class PersonFollowerNode(Node) :
         speed.linear.x = linear_speed
         
         frame_center_x = self.frame_width / 2
-        x_offset = center_x - frame_center_x
-        
-        angle_to_target = math.atan2(x_offset, distance)
+        x_offset = frame_center_x - center_x 
 
-        w = self.k_angular * angle_to_target
-        w = max(-self.angular_speed_max, min(w, self.angular_speed_max))
+        if getattr(self, 'fx', None) :
+            angle_to_target = math.atan(x_offset / self.fx) 
+        elif getattr(self, 'hfov_deg', 0) :
+            angle_to_target = (x_offset / self.frame_width) * math.radians(self.hfov_deg)
+        else :
+            angle_to_target = (x_offset / self.frame_width) * 0.8
+
+        alpha = 1.0 - max(0.0, min(1.0, linear_speed / self.linear_speed_max))
+        
+        deadband_start_rad = math.radians(
+            self.deadband_deg_far + (self.deadband_deg_close - self.deadband_deg_far) * alpha
+        )
+        
+        if abs(angle_to_target) <= deadband_start_rad:
+            w = 0.0
+        else :
+            fullscale_rad = math.radians(self.fullscale_deg)
+            span = max(1e-6, fullscale_rad - deadband_start_rad)
+            scale = (abs(angle_to_target) - deadband_start_rad) / span
+            scale = max(0.0, min(1.0, scale))
+            w = math.copysign(self.angular_speed_max * scale, angle_to_target)
 
         speed.angular.z = w
         
