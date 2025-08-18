@@ -123,6 +123,7 @@ class PersonFollowerNode(Node) :
             span = max(1e-6, fullscale_rad - deadband_start_rad)
             scale = (abs(angle_to_target) - deadband_start_rad) / span
             scale = max(0.0, min(1.0, scale))
+            scale = scale * scale
             w = math.copysign(self.angular_speed_max * scale, angle_to_target)
 
         speed.angular.z = w

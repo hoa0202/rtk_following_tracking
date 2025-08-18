@@ -52,12 +52,15 @@ def generate_launch_description():
                 {'linear_speed_max': 0.2},
                 {'kp_linear': 0.1},
                 {'angular_speed_max': 0.2},
-                {'safety_dist': 0.6},
+                {'safety_dist': 0.8},
                 {'max_dist' : 2.0},
                 {'max_lost_counter': 30},
                 {'max_search_steps': 60},
                 {'lost_angular_speed': 0.1},
                 {'hfov_deg': 110},
+                {'deadband_deg_far' : 0.5},
+                {'deadband_deg_close' : 3.0},
+                {'fullscale_deg' : 12}
             ],
             remappings=[
                 ('/tracking/result_data', '/tracking/result_data'),
