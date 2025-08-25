@@ -25,6 +25,7 @@ class PersonFollowerNode(Node) :
         self.person_visible = False
         self.person_direction = None
         self.lost_counter = 0
+        self.last_rotation_direction = 0
 
         self.declare_parameter('linear_speed_max', 0.2)
         self.declare_parameter('kp_linear', 0.1)
@@ -38,6 +39,10 @@ class PersonFollowerNode(Node) :
         self.declare_parameter('deadband_deg_far', 0.5)
         self.declare_parameter('deadband_deg_close', 3.0)
         self.declare_parameter('fullscale_deg', 12)
+
+        self.declare_parameter('reverse_enable', True)
+        self.declare_parameter('reverse_linear', 0.1)
+        self.declare_parameter('reverse_margin', 0.10)
         
         self.linear_speed_max = self.get_parameter('linear_speed_max').get_parameter_value().double_value
         self.kp_linear = self.get_parameter('kp_linear').get_parameter_value().double_value
@@ -51,6 +56,11 @@ class PersonFollowerNode(Node) :
         self.deadband_deg_far = self.get_parameter('deadband_deg_far').get_parameter_value().double_value
         self.deadband_deg_close = self.get_parameter('deadband_deg_close').get_parameter_value().double_value
         self.fullscale_deg = self.get_parameter('fullscale_deg').get_parameter_value().integer_value
+
+        self.reverse_enable = self.get_parameter('reverse_enable').get_parameter_value().bool_value
+        self.reverse_linear = self.get_parameter('reverse_linear').get_parameter_value().double_value
+        self.reverse_margin = self.get_parameter('reverse_margin').get_parameter_value().double_value
+
 
         self.search_timer = None
         self.search_step_count = 0
@@ -90,16 +100,29 @@ class PersonFollowerNode(Node) :
     
     def follow_person(self, distance, center_x) :
         speed = Twist()
-        
-        if distance > self.max_dist :
-            linear_speed = self.linear_speed_max
-        elif distance > self.safety_dist :
-            linear_speed = self.linear_speed_max * (distance / self.max_dist)         
-        else :
+
+        linear_speed = 0.0
+        if distance is None or not math.isfinite(distance):
             linear_speed = 0.0
         
+        else:
+            if self.reverse_enable and distance < (self.safety_dist - self.reverse_margin):
+                frac = (self.safety_dist - distance) / max(self.reverse_margin, 1e-6)
+                frac = max(0.0, min(1.0, frac))
+                linear_speed = - self.reverse_linear * frac
+
+            elif distance > self.max_dist:
+                linear_speed = self.linear_speed_max
+
+            elif distance > self.safety_dist:
+                linear_speed = self.linear_speed_max * (distance / self.max_dist)
+
+            else:
+                linear_speed = 0.0
+
+        linear_speed = max(-self.reverse_linear, min(self.linear_speed_max, linear_speed))
         speed.linear.x = linear_speed
-        
+
         frame_center_x = self.frame_width / 2
         x_offset = frame_center_x - center_x 
 
@@ -123,7 +146,6 @@ class PersonFollowerNode(Node) :
             span = max(1e-6, fullscale_rad - deadband_start_rad)
             scale = (abs(angle_to_target) - deadband_start_rad) / span
             scale = max(0.0, min(1.0, scale))
-            scale = scale * scale
             w = math.copysign(self.angular_speed_max * scale, angle_to_target)
 
         speed.angular.z = w

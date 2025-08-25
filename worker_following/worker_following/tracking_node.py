@@ -50,6 +50,8 @@ class TrackingNode(Node) :
         self.declare_parameter('conf_threshold', 0.8)
         self.declare_parameter('iou_threshold', 0.7)
         self.declare_parameter('similarity_threshold', 0.8)
+
+        self.declare_parameter('sim_reacquire_delta', 0.1)
         
         self.detect_model = self.get_parameter('detect_model').get_parameter_value().string_value
         self.reid_model = self.get_parameter('reid_model').get_parameter_value().string_value
@@ -58,6 +60,8 @@ class TrackingNode(Node) :
         self.iou_threshold = self.get_parameter('iou_threshold').get_parameter_value().double_value
         self.similarity_threshold = self.get_parameter('similarity_threshold').get_parameter_value().double_value
     
+        self.sim_reacquire_delta = self.get_parameter('sim_reacquire_delta').get_parameter_value().double_value
+        
     def init_models(self) :
         self.model = YOLO(self.detect_model)
         
@@ -213,6 +217,25 @@ class TrackingNode(Node) :
                     self.previous_boxes.append((self.target_bbox, self.target_features))
                 
                 else :
+                    if self.init_target_feature is not None and candidate_bboxes:
+                        best_init_sim = -1.0
+                        best_init_box = None
+                        best_init_feat = None
+                        for bbox in candidate_bboxes:
+                            ix1, iy1, ix2, iy2 = bbox
+                            feat = self.extract_features(frame, ix1, iy1, ix2, iy2)
+                            s_init = self.calculate_similarity(self.init_target_feature, feat)
+                            if s_init > best_init_sim:
+                                best_init_sim = s_init
+                                best_init_box = bbox
+                                best_init_feat = feat
+
+                        if best_init_box is not None and best_init_sim >= (self.similarity_threshold - self.sim_reacquire_delta):
+                            self.target_bbox = best_init_box
+                            self.target_features = best_init_feat
+                            self.previous_boxes.append((self.target_bbox, self.target_features))
+                            return
+                    
                     self.target_bbox = best_alter_box
                     self.target_features = best_alter_features
                     if self.previous_boxes :

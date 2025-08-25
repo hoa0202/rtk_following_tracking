@@ -35,6 +35,7 @@ def generate_launch_description():
                 {'conf_threshold': 0.5},
                 {'iou_threshold': 0.7},
                 {'similarity_threshold': 0.8},
+                {'sim_reacquire_delta': 0.1},
             ],
             remappings=[
                 ('/image_raw', LaunchConfiguration('img_topic')),
@@ -51,8 +52,11 @@ def generate_launch_description():
             parameters=[
                 {'linear_speed_max': 0.2},
                 {'kp_linear': 0.1},
-                {'angular_speed_max': 0.2},
-                {'safety_dist': 0.8},
+                {'angular_speed_max': 0.5},
+                {'reverse_enable' : True},
+                {'reverse_linear' : 0.05},
+                {'reverse_margin': 0.15},
+                {'safety_dist': 1.2},
                 {'max_dist' : 2.0},
                 {'max_lost_counter': 30},
                 {'max_search_steps': 60},
