@@ -61,7 +61,7 @@ class TrackingNode(Node) :
         self.similarity_threshold = self.get_parameter('similarity_threshold').get_parameter_value().double_value
     
         self.sim_reacquire_delta = self.get_parameter('sim_reacquire_delta').get_parameter_value().double_value
-        
+
     def init_models(self) :
         self.model = YOLO(self.detect_model)
         
@@ -327,7 +327,17 @@ class TrackingNode(Node) :
                 result_msg.center_z = float(z_3d)
                 self.tracking_publisher.publish(result_msg)
         else :
-            cv2.putText(frame, 'No Detect', (100, 100), cv2.FONT_HERSHEY_SIMPLEX, 2, (0, 0, 255), 3)
+            # cv2.putText(frame, 'No Detect', (100, 100), cv2.FONT_HERSHEY_SIMPLEX, 2, (0, 0, 255), 3)
+            font = cv2.FONT_HERSHEY_SIMPLEX
+            text = 'No Detect'
+
+            textsize = cv2.getTextSize(text, font, 1, 2)[0]
+
+            textX = (frame.shape[1] - textsize[0]) // 2
+            textY = (frame.shape[0] + textsize[1]) // 2
+
+            cv2.putText(frame, text, (textX, textY), font, 1, (0, 0, 255), 2)
+            
             result_msg = TrackingResult()
             result_msg.bbox.x_min = 0.0
             result_msg.bbox.y_min = 0.0
